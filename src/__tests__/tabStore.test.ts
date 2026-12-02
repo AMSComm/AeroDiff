@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useTabStore } from '../stores/tabStore';
 
 describe('useTabStore Unit Tests', () => {
@@ -327,5 +327,64 @@ describe('useTabStore Unit Tests', () => {
     // At virtual line 249, syncActiveChunkFromLine switches to chunk 1
     store.syncActiveChunkFromLine(249);
     expect(useTabStore.getState().getActiveTab()?.activeChunkIndex).toBe(1);
+  });
+
+  it('discards stale out-of-order recomputeActiveDiff responses', async () => {
+    const ipc = await import('../utils/ipc');
+    let resolveFirst!: (val: any) => void;
+    let resolveSecond!: (val: any) => void;
+    const firstPromise = new Promise((r) => {
+      resolveFirst = r;
+    });
+    const secondPromise = new Promise((r) => {
+      resolveSecond = r;
+    });
+
+    const spy = vi
+      .spyOn(ipc, 'invokeCompareText')
+      .mockReturnValueOnce(firstPromise as any)
+      .mockReturnValueOnce(secondPromise as any);
+
+    const store = useTabStore.getState();
+    store.updateActiveTab({ leftContent: 'a', rightContent: 'b' });
+    const p1 = store.recomputeActiveDiff();
+    store.updateActiveTab({ leftContent: 'a', rightContent: 'a' });
+    const p2 = store.recomputeActiveDiff();
+
+    // Resolve second (latest) request first
+    resolveSecond({
+      lines: [],
+      chunks: [],
+      total_left_lines: 1,
+      total_right_lines: 1,
+      added_chunks: 0,
+      deleted_chunks: 0,
+      modified_chunks: 0,
+      is_identical: true,
+      hash_matched: true,
+      session_id: 'session-latest',
+    });
+    await p2;
+
+    // Resolve first (stale) request afterwards
+    resolveFirst({
+      lines: [],
+      chunks: [],
+      total_left_lines: 1,
+      total_right_lines: 1,
+      added_chunks: 0,
+      deleted_chunks: 0,
+      modified_chunks: 1,
+      is_identical: false,
+      hash_matched: false,
+      session_id: 'session-stale',
+    });
+    await p1;
+
+    const active = useTabStore.getState().getActiveTab();
+    expect(active?.diffResult?.session_id).toBe('session-latest');
+    expect(active?.diffResult?.is_identical).toBe(true);
+
+    spy.mockRestore();
   });
 });
