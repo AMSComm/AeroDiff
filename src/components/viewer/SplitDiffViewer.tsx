@@ -548,14 +548,14 @@ export const SplitDiffViewer: React.FC = () => {
       </div>
 
       {/* Main Diff Area */}
-      <div ref={parentContainerRef} className="flex-1 flex overflow-hidden relative">
-        <div className="flex-1 flex overflow-hidden">
+      <div ref={parentContainerRef} className="flex-1 min-w-0 flex overflow-hidden relative">
+        <div className="flex-1 min-w-0 flex overflow-hidden">
           {/* === LEFT PANE CONTAINER (SCROLLABLE X, Y LOCKED TO MASTER) === */}
           <div
             ref={leftContainerRef}
             data-testid="split-left-container"
             onScroll={handleLeftHorizontalScroll}
-            className="flex-1 overflow-x-auto overflow-y-hidden border-r border-neutral-800 overscroll-x-none"
+            className="flex-1 min-w-0 overflow-x-auto overflow-y-hidden border-r border-neutral-800 overscroll-x-none"
           >
             <div
               style={{
@@ -778,7 +778,7 @@ export const SplitDiffViewer: React.FC = () => {
             ref={rightContainerRef}
             data-testid="split-right-container"
             onScroll={handleRightHorizontalScroll}
-            className="flex-1 overflow-x-auto overflow-y-hidden overscroll-x-none"
+            className="flex-1 min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-none"
           >
             <div
               style={{

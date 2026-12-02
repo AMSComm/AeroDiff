@@ -318,10 +318,10 @@ export const UnifiedDiffViewer: React.FC = () => {
       </div>
 
       {/* Main Unified Diff Area */}
-      <div ref={parentContainerRef} className="flex-1 flex overflow-hidden relative">
+      <div ref={parentContainerRef} className="flex-1 min-w-0 flex overflow-hidden relative">
         <div
           ref={scrollContainerRef}
-          className="flex-1 overflow-x-auto overflow-y-hidden overscroll-x-none"
+          className="flex-1 min-w-0 overflow-x-auto overflow-y-hidden overscroll-x-none"
         >
           {activeTab?.diffError && (
             <div className="p-6 flex flex-col items-center justify-center text-center">

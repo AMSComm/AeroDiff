@@ -5,6 +5,14 @@ All notable changes to **AeroDiff** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.1.13] - 2026-12-02
+
+### Fixed
+- **Async Diff Recomputation Race Condition**: Added per-tab monotonic request sequence tracking in `tabStore.recomputeActiveDiff` so rapid edits or switching between Editor Mode and Visual Diff never overwrites newer diff results with stale responses or closes an active diff session prematurely.
+- **Split & Unified Viewer Flex Containment**: Added `min-w-0` to flex pane containers in `SplitDiffViewer` and `UnifiedDiffViewer` to prevent horizontal content from collapsing or pushing sibling panes out of view on macOS WebKit.
+
+---
+
 ## [v0.1.12] - 2026-11-25
 
 ### 🐛 Accurate Diff Chunk Seeking on Large & Shifted Files

@@ -107,6 +107,9 @@ const DEFAULT_OPTIONS: DiffOptions = {
   regex_filter: null,
 };
 
+// Monotonic per-tab sequence counter to discard stale async diff responses
+const tabDiffRequestSeq = new Map<string, number>();
+
 let tabIdCounter = 1;
 const generateId = () => `tab_${Date.now()}_${tabIdCounter++}`;
 
@@ -575,9 +578,10 @@ export const useTabStore = create<TabState>((set, get) => ({
     const active = get().getActiveTab();
     if (!active) return;
 
-    if (active.diffResult?.session_id) {
-      invokeCloseDiffSession(active.diffResult.session_id).catch(() => {});
-    }
+    const tabId = active.id;
+    const prevSessionId = active.diffResult?.session_id;
+    const reqSeq = (tabDiffRequestSeq.get(tabId) ?? 0) + 1;
+    tabDiffRequestSeq.set(tabId, reqSeq);
 
     get().updateActiveTab({ isComputing: true });
     const start = performance.now();
@@ -616,20 +620,44 @@ export const useTabStore = create<TabState>((set, get) => ({
           : Promise.resolve(active.csvResult),
       ]);
 
+      // Discard stale result if a newer recompute was triggered for this tab
+      if (tabDiffRequestSeq.get(tabId) !== reqSeq) {
+        if (diffResult?.session_id && diffResult.session_id !== prevSessionId) {
+          invokeCloseDiffSession(diffResult.session_id).catch(() => {});
+        }
+        return;
+      }
+
+      if (prevSessionId && prevSessionId !== diffResult?.session_id) {
+        invokeCloseDiffSession(prevSessionId).catch(() => {});
+      }
+
       const duration = Math.round(performance.now() - start);
-      get().updateActiveTab({
-        diffResult,
-        csvResult,
-        isComputing: false,
-        computeTimeMs: duration,
-        activeChunkIndex: 0,
-        chunkJumpNonce: 0,
-        diffError: null,
-      });
+      set((state) => ({
+        tabs: state.tabs.map((tab) =>
+          tab.id === tabId
+            ? {
+                ...tab,
+                diffResult,
+                csvResult,
+                isComputing: false,
+                computeTimeMs: duration,
+                activeChunkIndex: 0,
+                chunkJumpNonce: 0,
+                diffError: null,
+              }
+            : tab
+        ),
+      }));
     } catch (err: any) {
+      if (tabDiffRequestSeq.get(tabId) !== reqSeq) return;
       console.error('Failed to compute diff:', err);
       const errMsg = err?.message || String(err);
-      get().updateActiveTab({ isComputing: false, diffError: errMsg });
+      set((state) => ({
+        tabs: state.tabs.map((tab) =>
+          tab.id === tabId ? { ...tab, isComputing: false, diffError: errMsg } : tab
+        ),
+      }));
     }
   },
 
